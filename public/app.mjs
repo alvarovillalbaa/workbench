@@ -93,7 +93,9 @@ function persist(refresh = true) {
     try {
       await write(id, snapshot);
       saved = snapshot.version;
-      if (book.version === saved) $("sync").textContent = "En el dispositivo";
+      // The next edit may already be waiting for its debounce timer.
+      if (book.version === saved && !timer)
+        $("sync").textContent = "En el dispositivo";
     } catch (e) {
       error(
         e.name === "QuotaExceededError"
@@ -115,11 +117,9 @@ function update(fields, refresh = false) {
   }
 }
 function flush() {
-  if (timer) {
-    clearTimeout(timer);
-    timer = null;
-    if ($("sync").textContent === "Editando…") persist(false);
-  }
+  // persist() clears the timer synchronously. An older write completing must
+  // never decide whether a newer draft needs to be saved.
+  if (timer) persist(false);
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) flush();

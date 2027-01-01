@@ -32,7 +32,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(ROOT/'publi
     expect(sel('#stage')).to_contain_text('Panel')
     assert not page.evaluate('indexedDB.databases()')
     page.goto(f'http://127.0.0.1:{server.server_port}/')
-    page.evaluate('async()=>await navigator.serviceWorker.ready.then(()=>true)')
+    page.wait_for_function("() => navigator.serviceWorker.controller?.state === 'activated'")
     sel=page.locator
     expect(sel('#measure')).to_be_visible()
     if os.environ.get('SHOTS'):page.screenshot(path='wide.png',full_page=True)
@@ -109,6 +109,35 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(ROOT/'publi
     expect(sel('#sync')).to_have_text('En el dispositivo')
     page.reload()
     expect(sel('h1')).to_have_text('Comprueba la escala')
+    # Type while the preceding IndexedDB transaction is outstanding. Hold the
+    # debounce until we have switched project to test the explicit flush.
+    page.evaluate("""async () => {
+        const delay = window.setTimeout;
+        const transaction = IDBDatabase.prototype.transaction;
+        try {
+            const committed = new Promise(resolve => {
+                IDBDatabase.prototype.transaction = function(...args) {
+                    const tx = transaction.apply(this, args);
+                    if (args[1] === "readwrite")
+                        tx.addEventListener("complete", () => delay(resolve, 0));
+                    return tx;
+                };
+            });
+            window.setTimeout = (fn, ms, ...args) => delay(fn, ms === 300 ? 60000 : ms, ...args);
+            document.querySelector('[data-mode=parts]').click();
+            const note = document.querySelector('#note');
+            note.value = 'Pieza A en la esquina';
+            note.dispatchEvent(new Event('input'));
+            await committed;
+        } finally {
+            window.setTimeout = delay;
+            IDBDatabase.prototype.transaction = transaction;
+        }
+    }""")
+    page.select_option('#project','desk-panel')
+    expect(sel('#project')).to_be_enabled()
+    page.select_option('#project','modular-camera')
+    expect(sel('#note')).to_have_value('Pieza A en la esquina')
     assert not errors,errors
     browser.close()
     server.shutdown()
