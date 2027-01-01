@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f5f6f7" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Workbench · Taller de hardware</title>
+    <link rel="manifest" href="./app.webmanifest" />
+    <link rel="icon" href="./icon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <span class="brand"
+          ><img src="./icon.svg" width="32" height="32" alt="" />Workbench</span
+        >
+        <div class="actions">
+          <span id="sync" role="status">Abriendo…</span
+          ><button id="export" title="Incluye tus fotos y notas en el archivo">
+            Exportar
+          </button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="top">
+        <label for="project" class="meta">Proyecto</label
+        ><select id="project" aria-label="Cambiar proyecto"></select>
+      </div>
+      <nav aria-label="Modo de trabajo">
+        <button data-mode="build">Construir</button
+        ><button data-mode="lab">Explorar</button
+        ><button data-mode="parts">Desmontar</button
+        ><button data-mode="fit">Montar</button>
+      </nav>
+      <section id="page" aria-label="Área de trabajo">
+        Cargando el taller…
+      </section>
+      <div id="alert" role="alert" hidden></div>
+    </main>
+    <footer>
+      <span>Datos en este navegador · Las fotos se reducen</span
+      ><button id="reset">Borrar este cuaderno</button>
+    </footer>
+    <dialog id="modal">
+      <div id="body"></div>
+      <button id="close">Cerrar</button>
+    </dialog>
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>
