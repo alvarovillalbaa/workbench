@@ -1,0 +1,26 @@
+name: Taller
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    # Playwright 1.55 has Chromium builds for Ubuntu 24.04, not 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          node --test tests/*.test.mjs
+          python3 build.py
+          python3 -m pip install playwright==1.55.0
+          python3 -m playwright install --with-deps chromium
+          python3 tests/browser.py
+          git diff --check

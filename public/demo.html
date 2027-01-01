@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; base-uri 'none'; object-src 'none'">
+<title>Workbench · Banco de prueba</title>
+<link rel="stylesheet" href="./style.css">
+<main>
+  <p class="meta">Workbench · Simulación sin guardado</p>
+  <h1>Vuelve a montar el panel</h1>
+  <p>Registraste primero el soporte y luego el panel. El panel necesita el soporte. Prueba a retirar y recuperar una pieza antes de confirmar el montaje.</p>
+  <svg width="100%" viewBox="0 0 640 174" role="img" aria-label="Panel de papel B sobre soporte A">
+    <rect id="base" x="195" y="106" width="250" height="58" rx="8" fill="#516677"/>
+    <rect id="panel" x="40" y="10" width="560" height="90" rx="12" fill="#516677"/>
+    <g fill="#fff" font-size="26" text-anchor="middle" font-family="system-ui">
+      <text x="320" y="64">B · Panel</text><text x="320" y="143">A · Soporte</text>
+    </g>
+  </svg>
+  <h2 id="stage" role="status">Abriendo la simulación…</h2>
+  <div class="row"><button id="missing">Falta la pieza</button>
+    <button class="primary" id="fit">Confirmar montaje</button><button id="undo">Deshacer</button></div>
+  <p>Las piezas confirmadas pasan a verde. Recarga para empezar de nuevo.</p>
+  <a href="./">Abrir el taller</a>
+</main>
+<script type="module" src="./demo.mjs"></script>
+</html>

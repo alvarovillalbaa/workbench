@@ -31,22 +31,26 @@ export function logStep(book, step, status, draft, now) {
       : null;
   if (status === "ok" && reading?.pass === false) throw Error(step.retry);
   if (!["ok", "unknown"].includes(status)) throw Error("Resultado no válido.");
-  if (!draft.photo && !draft.note?.trim() && !reading)
+  if (!draft.photo && !draft.photoAfter && !draft.note?.trim() && !reading)
     throw Error(
       "Añade una foto, una medida o una observación antes de registrar.",
     );
-  const result = { ...draft, reading, status, at: now };
+  const result = { ...draft, stepId: step.id, reading, status, at: now };
+  book.total = step.total ?? book.total ?? 4;
   const prior = book.steps[book.index] || [];
   book.steps[book.index] = [...prior, result];
   delete book.draft[book.index];
   if (status === "ok") {
-    const next = stepCount.find((k) => book.steps[k]?.at(-1)?.status !== "ok");
+    const next = indices(book).find(
+      (k) => book.steps[k]?.at(-1)?.status !== "ok",
+    );
     if (next !== undefined) book.index = next;
   }
 }
-const stepCount = [0, 1, 2, 3];
+const indices = (book) => Array.from({ length: book.total ?? 4 }, (_, i) => i);
 export function count(book) {
-  return stepCount.filter((i) => book.steps[i]?.at(-1)?.status === "ok").length;
+  return indices(book).filter((i) => book.steps[i]?.at(-1)?.status === "ok")
+    .length;
 }
 export function addPart(book, draft, now, id) {
   if (book.fitted.length)
@@ -55,15 +59,29 @@ export function addPart(book, draft, now, id) {
     throw Error(
       "Guarda una descripción o foto de la pieza antes de retirarla.",
     );
-  book.parts.push({ ...draft, id, at: now });
+  if (!id || book.parts.some((p) => p.id === id))
+    throw Error("Identificador de pieza repetido.");
+  if (draft.requires && !book.parts.some((p) => p.id === draft.requires))
+    throw Error("La pieza de apoyo ya no está en el inventario.");
+  const length = dimension(draft.length, draft.unit || "mm");
+  book.parts.push({ ...draft, length, id, at: now });
   delete book.draft.parts;
 }
 export function pending(book) {
-  return book.parts[book.parts.length - 1 - book.fitted.length] ?? null;
+  const done = new Set(book.fitted.map((f) => f.id));
+  return (
+    book.parts
+      .slice()
+      .reverse()
+      .find((p) => !done.has(p.id) && (!p.requires || done.has(p.requires))) ??
+    null
+  );
 }
 export function fit(book, id, now) {
   const next = pending(book);
   if (!next || next.id !== id) throw Error("Comprueba el orden de las piezas.");
+  if (next.missing)
+    throw Error("Falta la pieza. Localízala antes de confirmar.");
   book.fitted.push({ id, at: now });
 }
 export function lookup(book, query) {
@@ -76,7 +94,15 @@ export function lookup(book, query) {
   return book.parts
     .map((part, i) => ({ ...part, n: i + 1 }))
     .filter((part) =>
-      words.every((word) => normalize(part.note || "").includes(word)),
+      words.every((word) =>
+        normalize(
+          [
+            part.note,
+            part.orientation,
+            ...(part.corrections || []).map((c) => c.note),
+          ].join(" "),
+        ).includes(word),
+      ),
     );
 }
 export function validateDetail(e) {
@@ -105,4 +131,43 @@ export function validateDetail(e) {
   )
     throw Error("Nota vacía o demasiado larga.");
   return { id: e.id, source: e.source, occurredAt: e.occurredAt, kind: e.kind };
+}
+
+export function dimension(value, unit) {
+  if (!String(value ?? "").trim()) return null;
+  const scale = new Map([
+    ["mm", 1],
+    ["cm", 10],
+    ["m", 1000],
+  ]);
+  const raw = String(value).trim().replace(",", ".");
+  if (!scale.has(unit) || !/^\d{1,5}(\.\d{1,3})?$/.test(raw) || +raw <= 0)
+    throw Error("Revisa la longitud y su unidad.");
+  return {
+    value: +raw,
+    unit,
+    mm: Math.round(+raw * scale.get(unit) * 1000) / 1000,
+  };
+}
+
+export function amend(book, id, note, at) {
+  const part = book.parts.find((p) => p.id === id);
+  if (!part || !note.trim() || note.length > 3000)
+    throw Error("Indica la corrección.");
+  (part.corrections ??= []).push({ note: note.trim(), at });
+}
+
+export function explain(book, observation, at) {
+  const prediction = book.lab?.at(-1);
+  if (!prediction || !observation.trim())
+    throw Error("Calcula primero y anota lo observado.");
+  (prediction.observations ??= []).push({ note: observation.trim(), at });
+  delete book.draft.lab;
+}
+
+export function removeLastPart(book) {
+  if (book.fitted.length || !book.parts.length)
+    throw Error("No se puede retirar ese paso.");
+  const part = book.parts.pop();
+  if (book.draft.parts?.requires === part.id) delete book.draft.parts.requires;
 }

@@ -632,3 +632,16 @@ dialog #close {
 .photo.expanded img {
   object-fit: contain;
 }
+
+.form select, .form input, .form button, .form summary, article summary, article button {
+  min-height: 44px;
+  max-width: 100%;
+}
+.form select, .form input { display: block; width: 100%; margin: .35rem 0 .75rem; }
+.form .row, .record, article .row { flex-wrap: wrap; }
+.form, .record, .column, .assembly { min-width: 0; overflow-wrap: anywhere; }
+:focus-visible { outline: 3px solid #006653; outline-offset: 3px; }
+
+.session { margin-top: 1rem; }
+.session summary { min-height: 44px; padding-block: .6rem; font-weight: 650; }
+.session p { margin-bottom: .75rem; }

@@ -1,53 +1,63 @@
 # Workbench
 
-Un cuaderno local en español para construir maquetas, entender qué ocurre y volver a montar un objeto a partir de tus propias observaciones. No requiere cuenta ni servicios de IA.
+Learn from physical mock-ups, pause a build and put it back together using your own evidence. Workbench is a Spanish-language notebook that runs in a browser. The guided examples use cardboard and paper. You need no account, camera, API key or hardware kit.
 
-## Abrir el taller
+[Manual en español](README.es.md) · [First sessions](docs/first-session.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Para obtener un HTML autónomo, ejecuta `python3 build.py` y abre `dist/workbench.html`. La compilación utiliza esbuild 0.28.2 desde la ruta `ESBUILD`, un módulo local o, si no está disponible, mediante `npx`. La última opción necesita Node.js y red la primera vez. Para trabajar desde los fuentes utiliza el servidor descrito a continuación.
+## Try a two-piece assembly
 
-Con Python 3 instalado, desde este directorio ejecuta
+From the repository root with Python 3, run
 
 ```sh
 python3 -m http.server 4182 --bind 127.0.0.1 --directory public
 ```
 
-Abre [el taller local](http://127.0.0.1:4182/). En el teléfono sirve la carpeta `public` en un origen HTTPS propio o con el contenedor móvil. El navegador debe admitir módulos, IndexedDB y almacenamiento local. El service worker en HTTPS o localhost guarda la interfaz después de la primera carga. No abras el HTML directamente desde el disco.
+Open the [interactive simulation](http://127.0.0.1:4182/demo.html). You recorded the stand first and the screen second. The screen needs the stand. Select **Falta la pieza** to report a missing part. The assembly button becomes unavailable. Select **Ya la encontré**, then **Confirmar montaje** twice. **Deshacer** undoes a confirmation. This example uses the same dependency rules as the notebook. Reload to reset the example. It never opens your saved projects.
 
-1. **Construir.** Elige proyecto. Obtén la plantilla con conexión y conserva una copia antes de salir. Comprueba con la regla la marca de 50 mm. Prueba primero 48 y luego el valor real. La interfaz marca la desviación. Una duda queda registrada como pendiente. Cada resultado necesita una nota, medida o foto. En las comprobaciones sin umbral, tú verificas el resultado.
-2. **Explorar.** Modifica una variable y contrasta una predicción con un pequeño experimento. Cada cálculo conserva entrada y salida separadas de las evidencias del banco. Los modelos ideales no dimensionan hardware definitivo.
-3. **Desmontar.** Para otro objeto elige *Banco libre*. Antes de retirar cada pieza de una maqueta sin energía, registra una nota o una foto. Guarda un paso por pieza. Puedes deshacer la última extracción antes de confirmar el primer montaje.
-4. **Montar.** Recupera las referencias en orden inverso. Busca palabras en las notas, incluso sin tildes. Si falta información, revisa la evidencia. La aplicación no reconoce componentes automáticamente ni verifica por visión que una pieza esté bien colocada.
-5. **Exportar.** Descarga el cuaderno activo como JSON `workbench.v1` con instrucciones, borradores, intentos, predicciones, montaje y fotografías en JPEG embebidas. Incluye datos personales en claro. Trátalo como un archivo privado y consérvalo fuera del repositorio. La app no reimporta archivos.
+![A synthetic stand is required before the panel. Reporting a missing stand stops the sequence.](docs/assembly.svg)
 
-## Qué está integrado
+Open the [notebook](http://127.0.0.1:4182/). Choose **Desk Panel** and expand **Primera sesión de mesa**. On a disposable test profile enter 48 mm for the 50 mm scale check, then correct it to 50. Try **Explorar** at 30°. A 60 mm vertical card projects 30 mm horizontally at that angle. Record your actual observation separately. Use **Exportar** to save the current notebook. Only use synthetic records in examples.
 
-Las cuatro guías resumen una primera sesión de maqueta por proyecto. Los enlaces requieren acceso a las fuentes originales. Cada proyecto y el banco libre tienen su propio cuaderno.
+## Five ways to use it
 
-| Guía | Prueba de diseño | Laboratorio |
+| Project | Question | Keep as evidence |
 | --- | --- | --- |
-| [Modular Camera](https://github.com/alvarovillalbaa/modular-camera/blob/main/docs/mecanica.md) | Volumen, agarre y accesos | Ángulo visual de un objeto de 65 mm |
-| [Expressive Biped](https://github.com/alvarovillalbaa/expressive-biped/blob/main/docs/mecanica.md) | Ojos y orientación de la cabeza de cartón | Par estático de una masa de ejemplo |
-| [Desk Panel](https://github.com/alvarovillalbaa/desk-panel/blob/main/docs/mecanica.md) | Espacio útil, inclinación y puertos | Proyección de la altura activa |
-| [Mirror Clip](https://github.com/alvarovillalbaa/mirror-clip/blob/main/docs/mecanica.md) | Ubicación y lectura del reflejo | Distancia a una imagen virtual |
+| Desk Panel | Can I read the corners and move a cable at three tilts? | Projection, angle and before/after photos |
+| Modular Camera | Does my hand cover the lens window or indicator? | A repeatable grip test and an interference note |
+| Expressive Biped | What changes when the same clip moves away from the pivot? | Lever arm in mm and a separate prediction |
+| Mirror Clip | Which corner leaves room to remove the card? | Marked clearance on a cardboard frame |
+| Banco libre | How do I replace a cover with a support underneath? | Part inventory, correction history and a prerequisite |
 
-Las figuras son esquemas ilustrativos sin escala. Usa la plantilla de cada proyecto para imprimir la referencia. La tolerancia de impresión de ±0,5 mm es una opción de este taller para prototipos de papel.
+## Data flow
 
-## Captura y privacidad
+```mermaid
+flowchart LR
+    Guide[Project and pinned trial] --> Editor[Step draft]
+    Photo[Optional reviewed photo] --> Editor
+    Editor --> Book[Versioned project in IndexedDB]
+    Lab[Prediction and measurement] --> Book
+    Book --> Order[Prerequisites and manual confirmation]
+    Order --> Book
+    Book --> Export[Local workbench.v1 JSON]
+```
 
-Las fotos se convierten localmente a JPEG de hasta 1440 px de lado mayor. Estas referencias comprimidas no sustituyen al archivo original para metrología. Los datos se guardan por origen y navegador. Abrir la app en otro puerto no los transfiere. El navegador puede liberar espacio y eliminar registros. Exporta antes de cambiar de entorno. Borrar un cuaderno no borra archivos ya exportados.
+The service worker caches the interface. Project data stays in browser storage for its origin. Keep the same host and port. The optional camera bridge only handles a correlated request. A separate application can review a JSON file that you explicitly share. A note or image cannot establish that a component is installed correctly.
 
-La lectura usa solo una voz local española disponible en el dispositivo. La interfaz sigue funcionando si no la hay. El cliente no abre el micrófono ni solicita vídeo continuo. El host nativo debe pedir permiso y permitir únicamente orígenes propios.
+## Development
 
-Cuando existe `window.webkit.messageHandlers.wearables`, el botón de las gafas solicita una captura mediante `postMessage({action:"photo"})`. El cliente acepta el resultado como un evento `wearables:capture` emitido en `window`. El campo `detail` contiene `id`, `source`, `occurredAt` en ISO 8601 y `kind`. Una captura `photo` aporta `asset` como data URL JPEG. Se descarta si se cambia de paso o si han transcurrido más de 75 s. Una captura `note` añade `text` al borrador que está abierto. Es el adaptador de la app anfitriona quien realiza las operaciones de hardware. La integración física aún necesita una prueba en el dispositivo.
-
-## Verificación
+Use Node 24 or later and Python 3.11+. The standalone build uses esbuild 0.28.2, from `ESBUILD` or via npx on first use. The [CI workflow](.github/workflows/check.yml) tests the model and a real browser with synthetic inputs. See [CONTRIBUTING](CONTRIBUTING.md) for a clean test environment.
 
 ```sh
 node --test tests/*.test.mjs
-python3 -m pip install playwright
-python3 -m playwright install chromium
-python3 tests/browser.py
+python3 build.py
 ```
 
-Si tienes un ejecutable de Chromium disponible puedes definir `CHROMIUM` con su ruta. La prueba levanta un servidor local temporal, simula el puente, corta la conexión y comprueba la recuperación de las fotos, la búsqueda, los proyectos, la exportación y el borrado.
+The generated file is `dist/workbench.html`. The two-piece web demo is separate. Desktop and mobile browsers need JavaScript, IndexedDB and structured cloning. Browser storage can be evicted. JSON is readable and currently serves as an evidence report only. The app cannot reimport it. Export before changing environments.
+
+## Roadmap and rights
+
+1. Validate readability and repeatability of each first session with inert materials. Physical trials are pending.
+2. Add a transactional import preview with dependency checks and recovery from incomplete reports.
+3. Validate larger notebooks, storage pressure and assistive navigation on mobile WebKit.
+
+[MIT](LICENSE) is proposed for this private review. The [Wearables Kit notice](LICENSE.wearables-kit) remains in force for the bridge. Linked source designs and templates belong to separate private repositories and are not included or licensed here. The free bench and interactive demo have no dependency on those repositories. Before public distribution, review all historical references and rights to the project-specific guides.

@@ -45,7 +45,7 @@ def bundle():
     policy = (
         "default-src 'none'; script-src " + csp_hash(js) +
         "; style-src " + csp_hash(css) +
-        "; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+        "; img-src data: blob:; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
     )
     html = re.sub(r"content=\"default-src [^\"]+\"", 'content="' + policy + '"', html)
     icon = base64.b64encode((PUBLIC / "icon.svg").read_bytes()).decode()
@@ -55,6 +55,11 @@ def bundle():
     html = html.replace('<script type="module" src="./app.mjs"></script>', f"<script>{js}</script>")
     if policy not in html or '<script src=' in html or 'href="./' in html or 'src="./' in html:
         raise RuntimeError("La plantilla conserva archivos externos o carece de CSP")
+    notices = "\n".join((ROOT / name).read_text(encoding="utf-8")
+                        for name in ("LICENSE", "LICENSE.wearables-kit"))
+    if "--" in notices:
+        raise RuntimeError("Comprueba los avisos de licencia")
+    html = html.replace("</head>", "<!-- Workbench / Wearables Kit · bridge.js\n" + notices + "-->\n</head>", 1)
     OUTPUT.parent.mkdir(exist_ok=True)
     OUTPUT.write_bytes(html.encode())
     print(OUTPUT)

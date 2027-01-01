@@ -1,5 +1,5 @@
 const namespace = "workbench-" + self.registration.scope;
-const version = namespace + "-v1";
+const version = namespace + "-v4";
 const files = [
   "./",
   "./index.html",
@@ -7,9 +7,11 @@ const files = [
   "./icon.svg",
   "./app.webmanifest",
   "./app.mjs",
+  "./bridge.js",
   "./lab.mjs",
   "./diagrams.mjs",
   "./projects.mjs",
+  "./sessions.mjs",
   "./model.mjs",
   "./store.mjs",
 ];
@@ -26,7 +28,8 @@ self.addEventListener("activate", (e) =>
             .filter((k) => k.startsWith(namespace + "-v") && k !== version)
             .map((k) => caches.delete(k)),
         ),
-      ),
+      )
+      .then(() => self.clients.claim()),
   ),
 );
 self.addEventListener("fetch", (e) => {

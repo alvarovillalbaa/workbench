@@ -17,13 +17,26 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(ROOT/'publi
     page.set_default_timeout(4000)
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
-    page.add_init_script('window.webkit={messageHandlers:{wearables:{postMessage(o){window.requested=o.action}}}};')
+    page.add_init_script('window.webkit={messageHandlers:{wearables:{postMessage(o){window.requested=o.action;window.envelope=o}}}};')
+    page.goto(f'http://127.0.0.1:{server.server_port}/demo.html')
+    sel=page.locator
+    expect(sel('#stage')).to_contain_text('Soporte')
+    page.click('#missing')
+    expect(sel('#fit')).to_be_disabled()
+    page.click('#missing')
+    page.click('#fit')
+    expect(sel('#stage')).to_contain_text('Panel')
+    page.click('#fit')
+    expect(sel('#stage')).to_contain_text('completo')
+    page.click('#undo')
+    expect(sel('#stage')).to_contain_text('Panel')
+    assert not page.evaluate('indexedDB.databases()')
     page.goto(f'http://127.0.0.1:{server.server_port}/')
-    page.evaluate('async()=>await navigator.serviceWorker.ready.then(()=>true)')
+    page.wait_for_function("() => navigator.serviceWorker.controller?.state === 'activated'")
     sel=page.locator
     expect(sel('#measure')).to_be_visible()
     if os.environ.get('SHOTS'):page.screenshot(path='wide.png',full_page=True)
-    for w in [320,375,410,765,1024]:
+    for w in [320,375,390,410,765,1024]:
         page.set_viewport_size(dict(width=w,height=832))
         assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth'),w
         if w==375 and os.environ.get('SHOTS'):page.screenshot(path='small.png',full_page=True)
@@ -52,10 +65,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(ROOT/'publi
     assert page.evaluate('window.requested')=='photo'
     js="""kind=>{let c=document.createElement('canvas');c.width=12;c.height=15;
     window.dispatchEvent(new CustomEvent('wearables:capture',{detail:{
-      id:'test-'+kind, source:'wearable',kind,occurredAt:new Date().toISOString(),
+      ...window.envelope,request:kind==='note'?'unsolicited':window.envelope.request,id:'test-'+kind, source:'wearable',kind,occurredAt:new Date().toISOString(),
       text:'Lámina corta <img src=x>',asset:c.toDataURL('image/jpeg')
     }}))}"""
     page.evaluate(js,'note')
+    assert sel('#note').input_value()==''
+    sel('#note').fill('Lámina corta <img src=x>')
     page.evaluate(js,'photo')
     expect(sel('#removePhoto')).to_be_visible()
     page.click('#part')
@@ -94,6 +109,35 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(ROOT/'publi
     expect(sel('#sync')).to_have_text('En el dispositivo')
     page.reload()
     expect(sel('h1')).to_have_text('Comprueba la escala')
+    # Type while the preceding IndexedDB transaction is outstanding. Hold the
+    # debounce until we have switched project to test the explicit flush.
+    page.evaluate("""async () => {
+        const delay = window.setTimeout;
+        const transaction = IDBDatabase.prototype.transaction;
+        try {
+            const committed = new Promise(resolve => {
+                IDBDatabase.prototype.transaction = function(...args) {
+                    const tx = transaction.apply(this, args);
+                    if (args[1] === "readwrite")
+                        tx.addEventListener("complete", () => delay(resolve, 0));
+                    return tx;
+                };
+            });
+            window.setTimeout = (fn, ms, ...args) => delay(fn, ms === 300 ? 60000 : ms, ...args);
+            document.querySelector('[data-mode=parts]').click();
+            const note = document.querySelector('#note');
+            note.value = 'Pieza A en la esquina';
+            note.dispatchEvent(new Event('input'));
+            await committed;
+        } finally {
+            window.setTimeout = delay;
+            IDBDatabase.prototype.transaction = transaction;
+        }
+    }""")
+    page.select_option('#project','desk-panel')
+    expect(sel('#project')).to_be_enabled()
+    page.select_option('#project','modular-camera')
+    expect(sel('#note')).to_have_value('Pieza A en la esquina')
     assert not errors,errors
     browser.close()
     server.shutdown()
