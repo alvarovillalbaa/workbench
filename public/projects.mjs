@@ -189,3 +189,44 @@ projects.push({
     },
   ],
 });
+
+// Las pruebas de comparación son propuestas de este taller. Las cotas del
+// proyecto se consultan en Mecánica. Los índices históricos nunca se renumeran.
+const trials = {
+  "modular-camera": {
+    title: "Ensaya el acceso de servicio",
+    action:
+      "Con cartón y cinta, marca una tapa y una ventana de lente. Abre, cierra y repite el agarre. Fotografía ambas posiciones y anota qué esquina invade la mano.",
+    theory:
+      "Resultado esperado: acceso a la tapa sin tapar la ventana. Avanza solo si puedes repetir el cierre sin deformar la caja y queda libre el campo marcado.",
+  },
+  "expressive-biped": {
+    title: "Contrasta el equilibrio",
+    action:
+      "Sobre la mesa, marca en cartón un eje bajo los ojos. Compara la inclinación con un clip de papel cerca del eje y después más lejos. Mide ambos brazos y registra la orientación.",
+    theory:
+      "Con el mismo clip aumenta el momento al alejarlo. Avanza si distingues el sentido del giro en dos repeticiones. Conserva cualquier contradicción en el laboratorio.",
+  },
+  "desk-panel": {
+    title: "Comprueba la huella",
+    action:
+      "Con la ventana de cartón de 60 mm, regla y transportador, marca su proyección sobre papel a 10° y 30° desde la vertical. Compara ambas medidas con el laboratorio.",
+    theory:
+      "La proyección crece con el ángulo. Avanza cuando puedas explicar la diferencia y quede una ruta para el cable simulado, sin prescribir taladros.",
+  },
+  "mirror-clip": {
+    title: "Prueba el acceso al marco",
+    action:
+      "En seco y sin fijar nada al vidrio, dibuja el marco en cartón. Marca la zona de la cara y presenta la tarjeta a cada lado. Simula retirarla para limpiar. Anota esquina y espacio libre.",
+    theory:
+      "Debe quedar libre el reflejo útil y un camino de retirada. Avanza si repites el gesto sin cruzar la zona marcada y puedes leer la hora.",
+  },
+};
+for (const project of projects) {
+  if (trials[project.id]) project.steps.push(trials[project.id]);
+  project.steps = project.steps.map((s, i) => ({
+    ...s,
+    total: project.steps.length,
+    id: project.id + "-" + ["scale", "shape", "motion", "access", "trial"][i],
+  }));
+}

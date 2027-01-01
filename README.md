@@ -12,7 +12,7 @@ Con Python 3 instalado, desde este directorio ejecuta
 python3 -m http.server 4182 --bind 127.0.0.1 --directory public
 ```
 
-Abre [el taller local](http://127.0.0.1:4182/). En el teléfono sirve la carpeta `public` en un origen HTTPS propio o con el contenedor móvil. El navegador debe admitir módulos, IndexedDB y almacenamiento local. El service worker en HTTPS o localhost guarda la interfaz después de la primera carga. No abras el HTML directamente desde el disco.
+Abre [el taller local](http://127.0.0.1:4182/). En el teléfono sirve la carpeta `public` en un origen HTTPS propio o con el contenedor móvil. El navegador debe admitir módulos, IndexedDB y almacenamiento local. El service worker en HTTPS o localhost guarda la interfaz después de la primera carga. Para conservar datos usa siempre el mismo origen. El almacenamiento de archivos locales depende del navegador.
 
 1. **Construir.** Elige proyecto. Obtén la plantilla con conexión y conserva una copia antes de salir. Comprueba con la regla la marca de 50 mm. Prueba primero 48 y luego el valor real. La interfaz marca la desviación. Una duda queda registrada como pendiente. Cada resultado necesita una nota, medida o foto. En las comprobaciones sin umbral, tú verificas el resultado.
 2. **Explorar.** Modifica una variable y contrasta una predicción con un pequeño experimento. Cada cálculo conserva entrada y salida separadas de las evidencias del banco. Los modelos ideales no dimensionan hardware definitivo.
@@ -39,7 +39,22 @@ Las fotos se convierten localmente a JPEG de hasta 1440 px de lado mayor. Estas 
 
 La lectura usa solo una voz local española disponible en el dispositivo. La interfaz sigue funcionando si no la hay. El cliente no abre el micrófono ni solicita vídeo continuo. El host nativo debe pedir permiso y permitir únicamente orígenes propios.
 
-Cuando existe `window.webkit.messageHandlers.wearables`, el botón de las gafas solicita una captura mediante `postMessage({action:"photo"})`. El cliente acepta el resultado como un evento `wearables:capture` emitido en `window`. El campo `detail` contiene `id`, `source`, `occurredAt` en ISO 8601 y `kind`. Una captura `photo` aporta `asset` como data URL JPEG. Se descarta si se cambia de paso o si han transcurrido más de 75 s. Una captura `note` añade `text` al borrador que está abierto. Es el adaptador de la app anfitriona quien realiza las operaciones de hardware. La integración física aún necesita una prueba en el dispositivo.
+Las tres apps incluyen el [puente v1](public/bridge.js) de Wearables Kit con [licencia MIT](LICENSE.wearables-kit). Usa una foto JPEG solicitada, identificada por aplicación, origen, instante, petición y paso. Caduca en 75 segundos. Cambiar de contexto cancela la petición. Una nota espontánea no modifica el borrador. El simulador y el SDK de gafas quedan fuera de la aplicación.
+
+## Segunda sesión de maqueta
+
+Abre el paso 05 después de la guía de papel. Cada sesión enlaza la plantilla y la mecánica del propietario. Las referencias privadas requieren acceso. Se comprobaron los archivos el 1 de enero de 2027. Ningún ensayo de esta app autoriza fabricar, comprar o alimentar hardware.
+
+| Proyecto | Material y prueba | Evidencia para avanzar |
+| --- | --- | --- |
+| Modular Camera | Cartón, cinta, tapa y ventana de lente marcadas. Repite el agarre al cerrar. | Fotos antes y después, cierre repetible y esquinas libres. |
+| Expressive Biped | Cartón, dos ojos de papel de 32,5 mm y un clip a dos distancias del eje. | Medidas y dos repeticiones del giro. Anota cualquier diferencia con el cálculo. |
+| Desk Panel | Papel, transportador, regla y ventana aproximada de 192 × 60 mm. Compara 10° y 30°. | Proyección medida frente al modelo ideal, sin bloquear el paso de cables. |
+| Mirror Clip | Marco simulado de cartón y tarjeta de 115 × 74 mm en seco. | Esquina, orientación, espacio y retirada sin invadir la zona de la cara. |
+
+No hay tolerancias de fabricación verificadas. En **Explorar** calcula y vincula lo observado al último cálculo antes de predecir de nuevo. Se conservan por separado supuesto, experimento, resultado ideal y observación. Identificadores de paso estables y claves numéricas históricas conviven en la exportación.
+
+Para probar un montaje con dependencias, registra el soporte y luego la tapa. Indica en la tapa que necesita el soporte. Sal del taller, vuelve a **Montar** y marca que falta la pieza. Busca la referencia, rectifícala sin borrar el original y reanuda con **Ya la encontré**. El orden inverso solo se usa entre piezas disponibles sin dependencias pendientes. Una foto borrosa no confirma el montaje. Cada confirmación es manual. Conserva el JSON de revisión. Robotics Teacher importa las observaciones autorizadas, sin deducir acciones o premios.
 
 ## Verificación
 

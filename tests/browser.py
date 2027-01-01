@@ -17,13 +17,13 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(ROOT/'publi
     page.set_default_timeout(4000)
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
-    page.add_init_script('window.webkit={messageHandlers:{wearables:{postMessage(o){window.requested=o.action}}}};')
+    page.add_init_script('window.webkit={messageHandlers:{wearables:{postMessage(o){window.requested=o.action;window.envelope=o}}}};')
     page.goto(f'http://127.0.0.1:{server.server_port}/')
     page.evaluate('async()=>await navigator.serviceWorker.ready.then(()=>true)')
     sel=page.locator
     expect(sel('#measure')).to_be_visible()
     if os.environ.get('SHOTS'):page.screenshot(path='wide.png',full_page=True)
-    for w in [320,375,410,765,1024]:
+    for w in [320,375,390,410,765,1024]:
         page.set_viewport_size(dict(width=w,height=832))
         assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth'),w
         if w==375 and os.environ.get('SHOTS'):page.screenshot(path='small.png',full_page=True)
@@ -52,10 +52,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(ROOT/'publi
     assert page.evaluate('window.requested')=='photo'
     js="""kind=>{let c=document.createElement('canvas');c.width=12;c.height=15;
     window.dispatchEvent(new CustomEvent('wearables:capture',{detail:{
-      id:'test-'+kind, source:'wearable',kind,occurredAt:new Date().toISOString(),
+      ...window.envelope,request:kind==='note'?'unsolicited':window.envelope.request,id:'test-'+kind, source:'wearable',kind,occurredAt:new Date().toISOString(),
       text:'Lámina corta <img src=x>',asset:c.toDataURL('image/jpeg')
     }}))}"""
     page.evaluate(js,'note')
+    assert sel('#note').input_value()==''
+    sel('#note').fill('Lámina corta <img src=x>')
     page.evaluate(js,'photo')
     expect(sel('#removePhoto')).to_be_visible()
     page.click('#part')

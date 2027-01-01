@@ -45,7 +45,7 @@ def bundle():
     policy = (
         "default-src 'none'; script-src " + csp_hash(js) +
         "; style-src " + csp_hash(css) +
-        "; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+        "; img-src data: blob:; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
     )
     html = re.sub(r"content=\"default-src [^\"]+\"", 'content="' + policy + '"', html)
     icon = base64.b64encode((PUBLIC / "icon.svg").read_bytes()).decode()

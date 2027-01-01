@@ -1,3 +1,4 @@
+import "./bridge.js";
 import { lesson, predict } from "./lab.mjs";
 import { projects, source } from "./projects.mjs";
 import { drawing } from "./diagrams.mjs";
@@ -6,10 +7,13 @@ import {
   logStep,
   count,
   addPart,
+  removeLastPart,
   pending,
   fit,
   lookup,
   validateDetail,
+  amend,
+  explain,
 } from "./model.mjs";
 import { read, write } from "./store.mjs";
 
@@ -32,7 +36,7 @@ const photoIcon = icon(
   "M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
 );
 const speaker = icon("M4 9H8l5-4v14l-5-4H4z M17 8q4 4 0 8 M20 5q6 7 0 14");
-const bridge = () => window.webkit?.messageHandlers?.wearables;
+const bridge = window.WearablesBridge.create("workbench");
 const draftKey = () => (book.mode === "build" ? book.index : "parts");
 const currentDraft = () => book.draft[draftKey()] || {};
 const currentStep = () => project.steps[book.index];
@@ -42,8 +46,7 @@ const displayTime = (at) =>
     timeStyle: "short",
   });
 const key = "workbench-project";
-let requestedPhoto = null,
-  switching = false;
+let switching = false;
 let book,
   project,
   saved,
@@ -56,6 +59,7 @@ function error(message = "") {
   $("alert").textContent = message;
 }
 function stop() {
+  bridge.cancel();
   generation++;
   emitToken++;
   window.speechSynthesis?.cancel();
@@ -67,6 +71,7 @@ async function load(id) {
   if (n !== generation) return;
   project = p;
   book = next;
+  book.total = p.steps.length;
   localStorage.setItem(key, p.id);
   $("project").value = p.id;
   $("sync").textContent = "Local";
@@ -81,7 +86,10 @@ function persist(refresh = true) {
   const snapshot = structuredClone(book),
     id = project.id;
   chain = chain.then(async () => {
-    if (saved !== snapshot.version - 1) return;
+    if (saved !== snapshot.version - 1) {
+      $("sync").textContent = "Sin guardar";
+      return error("Exporta los cambios antes de recargar.");
+    }
     try {
       await write(id, snapshot);
       saved = snapshot.version;
@@ -128,20 +136,49 @@ function link(url, text) {
     "</a>"
   );
 }
-function image(photo) {
+function image(photo, when = "antes") {
   return photo
-    ? '<button class="photo" aria-label="Ampliar foto"><img src="' +
+    ? '<button class="photo" aria-label="Ampliar foto · ' +
+        when +
+        '"><img src="' +
         esc(photo) +
-        '" alt="Foto del paso"></button>'
+        '" alt="Foto · ' +
+        when +
+        '"></button>'
     : "";
 }
 function record(item) {
   return (
     '<div class="record">' +
     image(item.photo) +
+    image(item.photoAfter, "después") +
     "<div><p>" +
     esc(item.note || "Solo registro visual o medida") +
     "</p>" +
+    (item.orientation
+      ? "<p>Orientación · " + esc(item.orientation) + "</p>"
+      : "") +
+    (item.length?.unit
+      ? "<p>Medida · " +
+        esc(item.length.value) +
+        " " +
+        esc(item.length.unit) +
+        "</p>"
+      : "") +
+    (item.hypothesis ? "<p>Hipótesis · " + esc(item.hypothesis) + "</p>" : "") +
+    (item.doubt ? "<p>Duda · " + esc(item.doubt) + "</p>" : "") +
+    (item.corrections || [])
+      .map(
+        (c) =>
+          "<p>Corrección · " + displayTime(c.at) + " · " + esc(c.note) + "</p>",
+      )
+      .join("") +
+    (item.observations || [])
+      .map(
+        (c) =>
+          "<p>Observado · " + displayTime(c.at) + " · " + esc(c.note) + "</p>",
+      )
+      .join("") +
     (item.reading
       ? "<strong>" + item.reading.value + " " + item.reading.unit + "</strong> "
       : "") +
@@ -181,14 +218,31 @@ function form(part = false) {
     '">' +
     esc(d.note) +
     "</textarea>" +
+    `<details><summary>Orientación, hipótesis y dudas</summary>
+      <label>Orientación<input id="orientation" maxlength="160" value="${esc(d.orientation)}"></label>
+      <label>Hipótesis propia<input id="hypothesis" maxlength="300" value="${esc(d.hypothesis)}"></label>
+      <label>Duda pendiente<input id="doubt" maxlength="300" value="${esc(d.doubt)}"></label>
+    </details>` +
+    (part
+      ? `<label>Longitud observada<input id="length" inputmode="decimal" maxlength="10" value="${esc(d.length)}"></label>
+      <label>Unidad<select id="unit">${["mm", "cm", "m"].map((u) => `<option ${d.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select></label>
+      <label>Antes de reponer, montar<select id="requires"><option value="">Sin requisito</option>
+      ${book.parts.map((p, i) => `<option value="${esc(p.id)}" ${d.requires === p.id ? "selected" : ""}>Paso ${i + 1} · ${esc(p.note?.slice(0, 30))}</option>`).join("")}</select></label>`
+      : "") +
     '<div class="row">' +
     (d.photo
       ? image(d.photo) + '<button id="removePhoto">Quitar foto</button>'
       : '<button id="camera">' +
         photoIcon +
-        " Foto</button>" +
-        (bridge() ? '<button id="glasses">Desde las gafas</button>' : "")) +
+        " Foto previa</button>" +
+        (bridge.available
+          ? '<button id="glasses">Desde las gafas</button>'
+          : "")) +
     '<input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden></div>' +
+    (d.photoAfter
+      ? image(d.photoAfter, "después") +
+        '<button id="removeAfter">Quitar foto posterior</button>'
+      : '<label>Foto posterior<input type="file" id="after" accept="image/jpeg,image/png,image/webp"></label>') +
     (part
       ? '<button class="primary" id="part">Guardar paso ' +
         number(book.parts.length + 1) +
@@ -206,7 +260,9 @@ function guide() {
     '<div class="column">' +
     '<div class="progress"><span class="meta">Guía de maqueta · ' +
     done +
-    '/4</span><button id="history">Historial</button></div>' +
+    "/" +
+    project.steps.length +
+    '</span><button id="history">Historial</button></div>' +
     '<div class="steps">' +
     project.steps
       .map((v, i) => {
@@ -262,8 +318,8 @@ function guide() {
     '</p><button id="tutor">' +
     speaker +
     " Oír la explicación</button></details>" +
-    (done === 4
-      ? '<div class="success">Cuatro pruebas registradas. Revisa las evidencias en el historial y exporta el cuaderno.</div>'
+    (done === project.steps.length
+      ? '<div class="success">Todas las pruebas registradas. Revisa las evidencias en el historial y exporta el cuaderno.</div>'
       : "") +
     (history.length
       ? "<details><summary>Pruebas guardadas · " +
@@ -311,6 +367,10 @@ function labPage() {
     lab.test +
     "</p>" +
     (recent.length
+      ? `<label>Resultado observado<textarea id="observation" maxlength="1000">${esc(book.draft.lab?.observation)}</textarea></label>
+    <button id="compare">Vincular al último cálculo</button>`
+      : "") +
+    (recent.length
       ? "<details><summary>Predicciones · " +
         recent.length +
         "</summary>" +
@@ -357,6 +417,12 @@ function list() {
               : "") +
             "</div>" +
             record(p) +
+            (p.requires
+              ? "<p>Necesita primero el paso " +
+                (book.parts.findIndex((x) => x.id === p.requires) + 1) +
+                "</p>"
+              : "") +
+            `<details><summary>Rectificar</summary><label>Corrección del paso ${p.n}<input id="fix-${p.n}" maxlength="1000"></label><button data-fix="${p.n}">Añadir corrección</button></details>` +
             "</article>",
         )
         .join("")
@@ -370,7 +436,7 @@ function assemble() {
   const p = pending(book),
     n = book.parts.length;
   return (
-    '<div class="column"><span class="meta">Orden inverso · ' +
+    '<div class="column"><span class="meta">Montaje · ' +
     book.fitted.length +
     "/" +
     n +
@@ -379,17 +445,22 @@ function assemble() {
       ? '<h1>Empieza por desmontar</h1><p class="lead">En cada paso guardas la foto o la nota original.</p><button data-mode="parts">Registrar la primera pieza</button>'
       : p
         ? "<h1>Reponer el paso " +
-          number(n - book.fitted.length) +
+          number(book.parts.indexOf(p) + 1) +
           '</h1><p class="lead">Consulta la referencia original y confirma el encaje antes de avanzar.</p>' +
           '<div class="card assembly">' +
           record(p) +
           (p.note
             ? '<button id="read">' + speaker + " Escuchar la nota</button>"
             : '<p class="notice">Sin descripción. Comprueba la foto manualmente.</p>') +
-          '<button class="primary" id="fit">He repuesto esta pieza</button></div>'
-        : '<h1>Montaje registrado</h1><p class="success">Has confirmado ' +
-          n +
-          " pasos. Revisa el resultado físico antes de darlo por bueno.</p>") +
+          (p.missing
+            ? '<p class="notice">Falta esta pieza. Montaje en pausa.</p><button id="missing">Ya la encontré</button>'
+            : '<button id="missing">Me falta la pieza</button><button class="primary" id="fit">He repuesto esta pieza</button>') +
+          "</div>"
+        : book.fitted.length !== n
+          ? "<h1>Revisa las dependencias del inventario</h1>"
+          : '<h1>Montaje registrado</h1><p class="success">Has confirmado ' +
+            n +
+            " pasos. Revisa el resultado físico antes de darlo por bueno.</p>") +
     (book.fitted.length
       ? '<button id="undoFit">Deshacer último montaje</button>'
       : "") +
@@ -399,6 +470,7 @@ function assemble() {
 }
 function show() {
   stop();
+  const rendered = generation;
   document
     .querySelectorAll("nav button")
     .forEach((b) =>
@@ -418,9 +490,30 @@ function show() {
     $("measure").oninput = (e) => update({ measure: e.target.value });
   if ($("file"))
     $("file").onchange = (e) => {
-      if (e.target.files[0]) processFile(e.target.files[0]);
+      if (rendered === generation && e.target.files[0])
+        processFile(e.target.files[0]);
     };
   if ($("find")) $("find").oninput = list;
+  for (const id of [
+    "orientation",
+    "hypothesis",
+    "doubt",
+    "length",
+    "unit",
+    "requires",
+  ])
+    if ($(id)) $(id).oninput = (e) => update({ [id]: e.target.value });
+  if ($("after"))
+    $("after").onchange = (e) => {
+      const file = e.target.files[0];
+      if (rendered === generation && file)
+        processFile(file, undefined, "photoAfter");
+    };
+  if ($("observation"))
+    $("observation").oninput = (e) => {
+      book.draft.lab = { observation: e.target.value };
+      persist(false);
+    };
 }
 function speak(text, btn) {
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance)
@@ -459,7 +552,7 @@ function modal(markup) {
   $("modal").showModal();
   $("modal").scrollTop = 0;
 }
-async function processFile(file, origin) {
+async function processFile(file, origin, slot = "photo") {
   const current = generation;
   try {
     if (
@@ -482,14 +575,14 @@ async function processFile(file, origin) {
     canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
     canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-    if (current !== generation)
+    if (current !== generation || document.hidden || $("modal").open)
       return error("El paso ha cambiado. Selecciona la imagen otra vez.");
-    if (currentDraft().photo)
+    if (currentDraft()[slot])
       throw Error("Ya hay una foto. Quita la anterior para cambiarla.");
     update(
       {
-        photo: canvas.toDataURL("image/jpeg", 0.84),
-        photoSource: origin || { source: "file", occurredAt: now() },
+        [slot]: canvas.toDataURL("image/jpeg", 0.84),
+        [slot + "Source"]: origin || { source: "file", occurredAt: now() },
       },
       true,
     );
@@ -498,41 +591,34 @@ async function processFile(file, origin) {
   }
 }
 const seen = new Set();
-function receive(e) {
+async function capture() {
+  const current = generation;
+  const button = $("glasses");
+  button.disabled = true;
+  button.textContent = "Esperando foto…";
   try {
-    const detail = e.detail,
-      origin = validateDetail(detail);
-    if (seen.has(detail.id)) return;
-    if (switching || !$("note") || $("modal").open)
-      throw Error(
-        "Abre un paso de construcción o desmontaje para añadir una captura.",
-      );
-    if (detail.kind === "photo") {
-      const request = requestedPhoto;
-      requestedPhoto = null;
-      if (
-        !request ||
-        request.generation !== generation ||
-        Date.now() - request.at > 75000
-      )
-        throw Error(
-          "Esta foto ya no corresponde al paso. Vuelve a solicitarla.",
-        );
-      const buf = Uint8Array.from(atob(detail.asset.split(",")[1]), (c) =>
-        c.charCodeAt(0),
-      );
-      processFile(new Blob([buf], { type: "image/jpeg" }), origin);
-    } else {
-      const value = [$("note").value, detail.text].filter(Boolean).join("\n");
-      if (value.length > 3000)
-        throw Error("La nota excede el límite. Guarda antes de continuar.");
-      $("note").value = value;
-      update({ note: value, notes: [...(currentDraft().notes || []), origin] });
-      flush();
-    }
+    const detail = await bridge.photo(
+      project.id + "/" + book.mode + "/" + draftKey() + "/" + current,
+    );
+    if (
+      generation !== current ||
+      switching ||
+      document.hidden ||
+      $("modal").open ||
+      seen.has(detail.id)
+    )
+      return;
+    const origin = validateDetail(detail);
+    const buf = Uint8Array.from(atob(detail.asset.split(",")[1]), (c) =>
+      c.charCodeAt(0),
+    );
     seen.add(detail.id);
+    await processFile(new Blob([buf], { type: "image/jpeg" }), origin);
   } catch (e) {
-    error(e.message);
+    if (current === generation) error(e.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Desde las gafas";
   }
 }
 function exportBook() {
@@ -555,6 +641,15 @@ function exportBook() {
 function action(b) {
   if (!b || !book || switching) return;
   error();
+  if (b.dataset.fix) {
+    amend(
+      book,
+      book.parts[Number(b.dataset.fix) - 1].id,
+      $("fix-" + b.dataset.fix).value,
+      now(),
+    );
+    return persist();
+  }
   if (b.dataset.mode) {
     book.mode = b.dataset.mode;
     persist();
@@ -595,24 +690,36 @@ function action(b) {
       );
     case "predict": {
       const answer = predict(lesson(project), $("variable").value);
-      (book.lab ??= []).push({ ...answer, at: now() });
+      if (book.draft.lab?.observation?.trim())
+        throw Error("Vincula la observación antes de calcular otra vez.");
+      (book.lab ??= []).push({
+        ...answer,
+        at: now(),
+        stepId: currentStep().id,
+        assumption: lesson(project).action,
+        experiment: lesson(project).test,
+      });
       break;
     }
     case "camera":
+      bridge.cancel();
       $("file").value = "";
       $("file").click();
       return;
     case "glasses":
-      if (requestedPhoto && Date.now() - requestedPhoto.at < 75000)
-        throw Error("Todavía hay una captura pendiente. Espera a que termine.");
-      requestedPhoto = { generation, at: Date.now() };
-      try {
-        bridge().postMessage({ action: "photo" });
-      } catch (e) {
-        requestedPhoto = null;
-        throw e;
-      }
+      void capture();
       return;
+    case "removeAfter":
+      return update({ photoAfter: null, photoAfterSource: null }, true);
+    case "missing": {
+      const part = pending(book);
+      part.missing = !part.missing;
+      (part.availability ??= []).push({ missing: part.missing, at: now() });
+      break;
+    }
+    case "compare":
+      explain(book, $("observation").value, now());
+      break;
     case "removePhoto":
       update({ photo: null, photoSource: null }, true);
       return;
@@ -637,7 +744,7 @@ function action(b) {
       break;
     case "undoPart":
       if (window.confirm("¿Quitar la última pieza y su evidencia?"))
-        book.parts.pop();
+        removeLastPart(book);
       else return;
       break;
     case "history":
@@ -659,6 +766,7 @@ function action(b) {
       $("modal").close();
       return;
     case "reset":
+      bridge.cancel();
       return modal(
         "<h2>¿Borrar " +
           project.name +
@@ -666,7 +774,11 @@ function action(b) {
       );
     case "confirmReset":
       $("modal").close();
-      book = { ...emptyBook(), version: book.version };
+      book = {
+        ...emptyBook(),
+        total: project.steps.length,
+        version: book.version,
+      };
       break;
     case "export":
       return exportBook();
@@ -710,13 +822,6 @@ async function boot() {
       $("project").disabled = false;
     }
   };
-  window.addEventListener("wearables:capture", receive);
-  window.addEventListener("wearables:error", () => {
-    requestedPhoto = null;
-    error(
-      "No se pudo completar la captura de las gafas. Puedes usar una foto del teléfono.",
-    );
-  });
   document.addEventListener("click", (e) => {
     try {
       action(e.target.closest("button"));
@@ -730,3 +835,7 @@ boot().catch(() => {
   $("page").textContent =
     "No se pudo abrir el cuaderno. Permite almacenamiento local en este navegador.";
 });
+if (location.origin === "http://127.0.0.1:8873" && "serviceWorker" in navigator)
+  navigator.serviceWorker
+    .register("/offline.js")
+    .catch(() => error("No se pudo preparar la copia sin conexión."));
