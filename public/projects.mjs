@@ -1,3 +1,4 @@
+import { sessions } from "./sessions.mjs";
 // Cada acción es una observación que hará la persona. Las cotas son de maqueta.
 const scale = {
   title: "Comprueba la escala",
@@ -150,7 +151,7 @@ export const projects = [
 
 export function source(p, file = "docs/mecanica.md") {
   if (p.id === "free") return null;
-  return "https://github.com/alvarovillalbaa/" + p.id + "/blob/main/" + file;
+  return "https://github.com/alvarovillalbaa/" + p.id + "/blob/" + p.session.revision + "/" + file;
 }
 
 projects.push({
@@ -223,6 +224,7 @@ const trials = {
   },
 };
 for (const project of projects) {
+  project.session = sessions[project.id];
   if (trials[project.id]) project.steps.push(trials[project.id]);
   project.steps = project.steps.map((s, i) => ({
     ...s,

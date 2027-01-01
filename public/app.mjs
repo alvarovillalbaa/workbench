@@ -251,6 +251,19 @@ function form(part = false) {
     "<small>Los borradores se conservan aquí. Exporta una copia antes de borrar los datos del navegador.</small></section>"
   );
 }
+function sessionCard(session) {
+  if (!session) return "";
+  return `<details class="session">
+    <summary>Primera sesión de mesa</summary>
+    <p>${esc(session.goal)}</p>
+    <p><strong>Material</strong> · ${esc(session.material)}</p>
+    <p><strong>Mediciones</strong> · ${esc(session.measure)}</p>
+    <p><strong>Evidencia</strong> · ${esc(session.evidence)}</p>
+    <p><strong>Para avanzar</strong> · ${esc(session.pass)}</p>
+    <p><strong>Si falla</strong> · ${esc(session.retry)}</p>
+    <small>Maqueta sin alimentación · referencia ${esc(session.revision.slice(0, 7))}</small>
+  </details>`;
+}
 function guide() {
   const s = currentStep(),
     done = count(book),
@@ -298,6 +311,7 @@ function guide() {
     '<h3>Prepara el banco</h3><p class="supplies">' +
     project.supplies +
     "</p>" +
+    sessionCard(project.session) +
     '</div><div class="column"><div class="row"><span class="meta">Paso ' +
     number(book.index + 1) +
     (result === "ok"
@@ -627,6 +641,7 @@ function exportBook() {
     exportedAt: now(),
     project: project.id,
     source: source(project),
+    referenceRevision: project.session?.revision,
     instructions: project.steps,
     book,
   };

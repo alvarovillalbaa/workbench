@@ -18,6 +18,19 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(ROOT/'publi
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
     page.add_init_script('window.webkit={messageHandlers:{wearables:{postMessage(o){window.requested=o.action;window.envelope=o}}}};')
+    page.goto(f'http://127.0.0.1:{server.server_port}/demo.html')
+    sel=page.locator
+    expect(sel('#stage')).to_contain_text('Soporte')
+    page.click('#missing')
+    expect(sel('#fit')).to_be_disabled()
+    page.click('#missing')
+    page.click('#fit')
+    expect(sel('#stage')).to_contain_text('Panel')
+    page.click('#fit')
+    expect(sel('#stage')).to_contain_text('completo')
+    page.click('#undo')
+    expect(sel('#stage')).to_contain_text('Panel')
+    assert not page.evaluate('indexedDB.databases()')
     page.goto(f'http://127.0.0.1:{server.server_port}/')
     page.evaluate('async()=>await navigator.serviceWorker.ready.then(()=>true)')
     sel=page.locator

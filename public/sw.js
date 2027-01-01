@@ -1,5 +1,5 @@
 const namespace = "workbench-" + self.registration.scope;
-const version = namespace + "-v2";
+const version = namespace + "-v3";
 const files = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const files = [
   "./lab.mjs",
   "./diagrams.mjs",
   "./projects.mjs",
+  "./sessions.mjs",
   "./model.mjs",
   "./store.mjs",
 ];

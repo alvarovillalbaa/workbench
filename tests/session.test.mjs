@@ -100,3 +100,30 @@ test("al quitar un apoyo se conserva el borrador sin referencias huérfanas", ()
   addPart(b, b.draft.parts, "t", "b");
   assert.equal(pending(b).id, "b");
 });
+
+import { source } from "../public/projects.mjs";
+import { example, change, preview } from "../public/demo.mjs";
+
+test("la demo bloquea la base ausente y respeta el apoyo incluso tras deshacer", () => {
+  const a = example(), b = example();
+  assert.match(preview(a).message, /Soporte/);
+  change(a, "missing");
+  assert.throws(() => change(a, "fit"), /Falta la pieza/);
+  assert.equal(preview(b).missing, false);
+  change(a, "missing");
+  assert.match(change(a, "fit").message, /Panel/);
+  assert.equal(change(a, "fit").done, 2);
+  assert.match(change(a, "undo").message, /Panel/);
+  assert.match(change(a, "undo").message, /Soporte/);
+});
+
+test("plantilla, mecánica y resultado remiten a la misma revisión de proyecto", () => {
+  for (const project of projects.slice(0,4)) {
+    const url = new URL(source(project, project.file));
+    assert.match(project.session.revision, /^[a-f0-9]{40}$/);
+    assert.equal(url.pathname, "/alvarovillalbaa/" + project.id + "/blob/" + project.session.revision + "/" + project.file);
+    assert.equal(source(project), new URL("/alvarovillalbaa/" + project.id +
+      "/blob/" + project.session.revision + "/docs/mecanica.md", url).href);
+  }
+  assert.equal(source(projects.at(-1)), null);
+});

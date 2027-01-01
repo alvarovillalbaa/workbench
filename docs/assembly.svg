@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="210" viewBox="0 0 840 210" role="img" aria-labelledby="tit">
+<title id="tit">Synthetic example with missing stand, installed stand and complete stand plus panel</title>
+<rect width="840" height="210" rx="14" fill="#eff3f5"/>
+<g font-family="system-ui,sans-serif" fill="#172a3c" font-size="18" font-weight="600" text-anchor="middle">
+<text x="140" y="40">01 · Missing stand</text><text x="420" y="40">02 · Fit A</text><text x="700" y="40">03 · Fit B</text>
+<g fill="none" stroke="#516677" stroke-width="2" stroke-dasharray="6 5">
+<rect x="34" y="64" width="212" height="60" rx="9"/><rect x="314" y="64" width="212" height="60" rx="9"/>
+<rect x="85" y="137" width="110" height="44" rx="8" stroke="#b23714"/></g>
+<g fill="#096650"><rect x="365" y="137" width="110" height="44" rx="8"/><rect x="645" y="137" width="110" height="44" rx="8"/><rect x="594" y="64" width="212" height="60" rx="9"/></g>
+<text x="140" y="100">B</text><text x="420" y="100">B</text><text x="140" y="165" fill="#9a3215">A ?</text>
+<g fill="white"><text x="420" y="165">A</text><text x="700" y="165">A</text><text x="700" y="100">B</text></g></g></svg>
